@@ -2,6 +2,8 @@ import { defaults } from './seeds.js';
 import { collection, doc, getDocs, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js';
 
 const clone = x => JSON.parse(JSON.stringify(x));
+// Firestore may return object keys in a different order; compare draft contents, not key order.
+const draftSignature = x => JSON.stringify(x, (key, value) => value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(k => [k,value[k]])) : value);
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stageLabel = s => (s.title || 'Без названия') + (s.situation && s.situation !== s.title ? ' — ' + s.situation : '');
 const uid = () => 's_' + Math.random().toString(36).slice(2, 11);
@@ -17,7 +19,7 @@ export function mountCalls({root, db, admin, notify}) {
  root.querySelectorAll('[data-scenario-field]').forEach(e=>draft[e.dataset.scenarioField]=e.value);
  if(editorTab==='stages'){
   const st=draft.stages.find(x=>x.id===editing); if(!st)return;
-  root.querySelectorAll('[data-field]').forEach(e=>st[e.dataset.field]=e.value);
+  root.querySelectorAll('[data-field]').forEach(e=>{const key=e.dataset.field;if(key==='situation'&&!Object.hasOwn(st,key)&&!e.value)return;st[key]=e.value;});
   st.answers=[...root.querySelectorAll('[data-answer]')].map(e=>({label:e.querySelector('[data-label]').value,next:e.querySelector('[data-next]').value}));
  }
  if(editorTab==='objections')draft.objections=[...root.querySelectorAll('[data-objection-edit]')].map(e=>({title:e.querySelector('[data-ob-title]').value,text:e.querySelector('[data-ob-text]').value,note:e.querySelector('[data-ob-note]').value}));
@@ -120,9 +122,9 @@ export function mountCalls({root, db, admin, notify}) {
    if(action==='messages'||action==='reference'){overlay=action;callView();}
    if(action==='close'){overlay='';callView();}
    if(action==='copy'){await navigator.clipboard.writeText(scenario[btn.dataset.key]);notify('Сообщение скопировано');}
-   if(action==='manage'){if(!admin)return;if(draft&&JSON.stringify(draft)!==savedDraft&&!confirm('Есть несохранённые изменения. Выйти из редактора?'))return;manage();}
+   if(action==='manage'){if(!admin)return;if(draft&&draftSignature(draft)!==savedDraft&&!confirm('Есть несохранённые изменения. Выйти из редактора?'))return;manage();}
    if(action==='create'){if(!admin)return;const first=uid();draft={id:uid(),title:'Новый сценарий',description:'',start:first,stages:[{id:first,title:'Первый этап',text:'',note:'',result:'',answers:[]}],objections:[],messenger:'',sms:'',reference:''};editing=first;editorTab='settings';savedDraft='';editor();}
-   if(action==='edit'){if(!admin)return;const saved=await getDoc(doc(db,'callScriptDrafts',id));draft=saved.exists()?{...saved.data(),id}:clone(published.find(x=>x.id===id));editing=draft.start;editorTab='stages';savedDraft=JSON.stringify(draft);editor();}
+   if(action==='edit'){if(!admin)return;const saved=await getDoc(doc(db,'callScriptDrafts',id));draft=saved.exists()?{...saved.data(),id}:clone(published.find(x=>x.id===id));editing=draft.start;editorTab='stages';savedDraft=draftSignature(draft);editor();}
    if(action==='editor-tab'){editorTab=id;editor();}
    if(action==='select-stage'){editing=id;editor();}
    if(action==='add-stage'){const st={id:uid(),title:'Новый этап',text:'',note:'',result:'',answers:[]};draft.stages.push(st);editing=st.id;editor();}
@@ -131,7 +133,7 @@ export function mountCalls({root, db, admin, notify}) {
    if(action==='delete-answer'){draft.stages.find(x=>x.id===editing).answers.splice(index,1);editor();}
    if(action==='add-objection'){draft.objections.push({title:'',text:'',note:''});editor();}
    if(action==='delete-objection'){draft.objections.splice(index,1);editor();}
-   if(action==='save'){if(!admin)return;await setDoc(doc(db,'callScriptDrafts',draft.id),draft);savedDraft=JSON.stringify(draft);await reload();notify('Черновик сохранён');}
+   if(action==='save'){if(!admin)return;await setDoc(doc(db,'callScriptDrafts',draft.id),draft);savedDraft=draftSignature(draft);await reload();notify('Черновик сохранён');}
    if(action==='preview'){if(!admin)return;const errors=validate(draft);if(errors.length){alert('Исправьте перед просмотром:\n• '+errors.join('\n• '));return;}scenario=clone(draft);preview=true;history=[];current=scenario.start;focusMode=true;overlay='';callView();window.scrollTo(0,0);}
    if(action==='back-editor'){scenario=null;preview=false;overlay='';editor();window.scrollTo(0,0);}
    if(action==='publish'){if(!admin)return;const errors=validate(draft);if(errors.length){alert('Исправьте перед публикацией:\n• '+errors.join('\n• '));return;}await setDoc(doc(db,'callScriptDrafts',draft.id),draft);await setDoc(doc(db,'callScripts',draft.id),draft);await reload();notify('Сценарий опубликован');manage();}
@@ -158,7 +160,7 @@ export function mountCalls({root, db, admin, notify}) {
  });
  window.addEventListener('beforeunload',e=>{
   if(root.querySelector('[data-editor]'))syncEditor();
-  if((scenario&&!preview&&!stage()?.result)||(draft&&JSON.stringify(draft)!==savedDraft)){e.preventDefault();e.returnValue='';}
+  if((scenario&&!preview&&!stage()?.result)||(draft&&draftSignature(draft)!==savedDraft)){e.preventDefault();e.returnValue='';}
  });
  home(); reload().then(()=>{if(!scenario&&!draft&&root.querySelector('[data-action="start"]'))home();});
  return { open:()=>{if(scenario){callView();return;}if(draft&&root.querySelector('[data-editor]'))return;if(root.querySelector('[data-action="create"]')){reload().then(()=>{if(!scenario&&!draft&&root.querySelector('[data-action="create"]'))manage();});return;}home();reload().then(()=>{if(!scenario&&!draft&&root.querySelector('[data-action="start"]'))home();});} };
