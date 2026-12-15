@@ -861,6 +861,7 @@
       }
 </style>
     
+    <link rel="stylesheet" href="call-scripts/styles.css">
   </head>
   <body>
     <div id="toastContainer"></div>
@@ -871,6 +872,8 @@
       <div class="nav-item active" data-view="overview">
         <span class="nav-icon">👤</span> Личный кабинет
       </div>
+
+      <div class="nav-item" data-view="calls" id="callsNavItem"><span class="nav-icon">☎</span><span class="nav-item-title">Прозвоны клиентов</span></div>
 
       <div class="nav-item" data-view="users" id="usersNavItem" style="display:none;">
         <span class="nav-icon">👥</span> Пользователи
@@ -900,6 +903,8 @@
           </div>
         </div>
       </div>
+
+      <section class="view" id="view-calls"><div id="callsRoot"></div></section>
 
       <section class="view active" id="view-overview">
         <div class="overview-card">
@@ -1137,6 +1142,7 @@
 
 
     <script type="module">
+      import { mountCalls } from "./call-scripts/app.js";
       import { initializeApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
       import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
       import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
@@ -1261,6 +1267,14 @@ function showToast(message, type='success') {
         renderSidebar();
         renderOverview();
         setupStaticHandlers();
+        const calls = mountCalls({root: document.getElementById('callsRoot'), db, admin: isAdmin, notify: showToast});
+        document.getElementById('callsNavItem').addEventListener('click', () => {
+          document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+          document.getElementById('callsNavItem').classList.add('active');
+          switchView('calls');
+          document.getElementById('topbarTitle').textContent = 'Прозвоны клиентов';
+          calls.open();
+        });
       });
 
       document.getElementById('logoutBtn').addEventListener('click', async () => {
@@ -2699,3 +2713,4 @@ function showToast(message, type='success') {
     </script>
   </body>
 </html>
+
