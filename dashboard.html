@@ -861,7 +861,7 @@
       }
 </style>
     
-    <link rel="stylesheet" href="call-scripts/styles.css">
+    <link rel="stylesheet" href="call-scripts/styles.css?v=20261215-3">
   </head>
   <body>
     <div id="toastContainer"></div>
@@ -1142,7 +1142,7 @@
 
 
     <script type="module">
-      import { mountCalls } from "./call-scripts/app.js?v=20261215-2";
+      import { mountCalls } from "./call-scripts/app.js?v=20261215-3";
       import { initializeApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
       import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
       import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
@@ -1690,6 +1690,7 @@ function showToast(message, type='success') {
       }
 
       function switchView(name) {
+        if (name !== 'calls') document.body.classList.remove('cs-focus-mode');
         document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
         document.getElementById('view-' + name).classList.add('active');
       }
