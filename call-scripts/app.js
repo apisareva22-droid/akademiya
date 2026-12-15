@@ -96,6 +96,6 @@ export function mountCalls({root, db, admin, notify}) {
    if(action==='publish'){if(!admin)return;const errors=validate(draft);if(errors.length){alert('Исправьте перед публикацией:\n• '+errors.join('\n• '));return;}await setDoc(doc(db,'callScriptDrafts',draft.id),draft);await setDoc(doc(db,'callScripts',draft.id),draft);await reload();notify('Сценарий опубликован');manage();}
   } catch(err){console.error(err);notify('Действие не выполнено: '+(err.message||'ошибка доступа'), 'error');}
  });
- home(); reload().then(()=>{if(!scenario&&!draft)home();});
- return { open:()=>{draft=null;home();reload().then(()=>{if(!scenario&&!draft)home();});} };
+ home(); reload().then(()=>{if(!scenario&&!draft&&root.querySelector('[data-action="start"]'))home();});
+ return { open:()=>{draft=null;home();reload().then(()=>{if(!scenario&&!draft&&root.querySelector('[data-action="start"]'))home();});} };
 }
